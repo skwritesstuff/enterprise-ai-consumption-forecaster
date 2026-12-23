@@ -113,4 +113,4 @@ npm run check  # syntax check
 - [School or Work](https://skwritesstuff.github.io/school-or-work/)
 - [seamus.online](https://seamus.online)
 
-Built by Seamus Kelleher. Inter and JetBrains Mono are bundled under the SIL Open Font License (see `assets/fonts`).
+Built by Seamus Kelleher. Poppins, IBM Plex Sans, Epilogue, Inter and JetBrains Mono are bundled under the SIL Open Font License (see `assets/brand-fonts` and `assets/fonts`).

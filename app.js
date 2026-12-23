@@ -189,16 +189,16 @@ function renderDetails() {
 /* ── Charts ─────────────────────────────────────────────────────────────── */
 
 const SCREEN_THEME = {
-  surface: '#111827', ink: '#e5e7eb', muted: '#94a3b8', grid: '#1f2937',
-  seats: '#64748b', commit: '#38bdf8', unused: 'rgba(56, 189, 248, 0.18)', overage: '#f59e0b',
-  naive: '#64748b', savings: '#10b981',
+  surface: '#1A3530', ink: '#F6F4EE', muted: '#A9BCB4', grid: '#2C5048',
+  seats: '#7C958C', commit: '#82D2C4', unused: 'rgba(130, 210, 196, 0.18)', overage: '#E8B45A',
+  naive: '#7C958C', savings: '#B4D88B',
 };
 const PRINT_THEME = {
-  surface: '#ffffff', ink: '#111827', muted: '#4b5563', grid: '#e5e7eb',
-  seats: '#94a3b8', commit: '#0284c7', unused: 'rgba(2, 132, 199, 0.16)', overage: '#d97706',
-  naive: '#94a3b8', savings: '#059669',
+  surface: '#FFFFFF', ink: '#222823', muted: '#565F59', grid: '#D9DED4',
+  seats: '#859C90', commit: '#176B61', unused: 'rgba(23, 107, 97, 0.16)', overage: '#B4690E',
+  naive: '#859C90', savings: '#4F7F2E',
 };
-const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const MONO = '"IBM Plex Sans", system-ui, sans-serif';
 
 let theme = SCREEN_THEME;
 let forecastChart;
@@ -263,14 +263,14 @@ function createCharts() {
     return;
   }
 
-  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
   Chart.defaults.font.size = 12;
   Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.plugins.legend.display = false; // the HTML legend is accessible and wraps
   Chart.defaults.animation.duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250;
   Object.assign(Chart.defaults.plugins.tooltip, {
-    backgroundColor: '#0b0f17', borderColor: '#334155', borderWidth: 1, padding: 12, cornerRadius: 8,
-    titleColor: '#f1f5f9', bodyColor: '#cbd5e1', footerColor: '#f1f5f9', footerFont: { weight: '500' },
+    backgroundColor: '#142B26', borderColor: '#3F6B61', borderWidth: 1, padding: 12, cornerRadius: 8,
+    titleColor: '#F6F4EE', bodyColor: '#C3D9D1', footerColor: '#F6F4EE', footerFont: { weight: '500' },
     bodySpacing: 5, footerSpacing: 5, footerMarginTop: 8, boxPadding: 5, usePointStyle: true,
   });
 

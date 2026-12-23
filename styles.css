@@ -17,22 +17,22 @@
 :root {
   color-scheme: dark;
 
-  --canvas: #0b0f17;
-  --card: #111827;
-  --raised: #182132;
-  --border: #1f2937;
-  --border-strong: #334155;
+  --canvas: #142B26;
+  --card: #1A3530;
+  --raised: #1F4139;
+  --border: #2C5048;
+  --border-strong: #3F6B61;
 
-  --ink: #f1f5f9;
-  --body: #cbd5e1;
-  --muted: #94a3b8;
+  --ink: #F6F4EE;
+  --body: #C3D9D1;
+  --muted: #A9BCB4;
 
-  --commit: #38bdf8;   /* committed baseline */
-  --savings: #10b981;  /* routing + caching savings */
-  --overage: #f59e0b;  /* usage-spike overage */
-  --breach: #fb7185;   /* breach alerts */
-  --seats: #64748b;    /* fixed seats: neutral context */
-  --unused: rgb(56 189 248 / 0.18);
+  --commit: #82D2C4;   /* committed baseline */
+  --savings: #B4D88B;  /* routing + caching savings */
+  --overage: #E8B45A;  /* usage-spike overage */
+  --breach: #F2917F;   /* breach alerts */
+  --seats: #7C958C;    /* fixed seats: neutral context */
+  --unused: rgb(130 210 196 / 0.18);
 
   --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -120,8 +120,8 @@ a.hint { color: var(--commit); }
   cursor: pointer;
 }
 .button:hover { color: var(--ink); background: var(--raised); }
-.button.primary { color: #082f49; font-weight: 600; background: var(--commit); border-color: var(--commit); }
-.button.primary:hover { background: #7dd3fc; border-color: #7dd3fc; }
+.button.primary { color: #102B26; font-weight: 600; background: var(--commit); border-color: var(--commit); }
+.button.primary:hover { background: #A9E2D8; border-color: #A9E2D8; }
 
 /* ── Header & presets ───────────────────────────────────────────────────── */
 
@@ -151,7 +151,7 @@ h1 { font-size: clamp(1.375rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 
 }
 .preset strong { font-size: 0.875rem; font-weight: 600; }
 .preset:hover { background: var(--raised); border-color: var(--border-strong); }
-.preset[aria-pressed="true"] { background: rgb(56 189 248 / 0.09); border-color: var(--commit); }
+.preset[aria-pressed="true"] { background: rgb(130 210 196 / 0.09); border-color: var(--commit); }
 
 /* ── Layout ─────────────────────────────────────────────────────────────── */
 
@@ -237,7 +237,7 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 0.5rem;
 }
 .pills label:hover span { color: var(--ink); background: var(--raised); }
-.pills input:checked + span { color: var(--commit); background: rgb(56 189 248 / 0.12); border-color: var(--commit); }
+.pills input:checked + span { color: var(--commit); background: rgb(130 210 196 / 0.12); border-color: var(--commit); }
 .pills input:focus-visible + span { outline: 2px solid var(--commit); outline-offset: 2px; }
 .pills + .hint { margin-top: 0.5rem; }
 
@@ -265,7 +265,7 @@ input[type="range"]::-moz-range-thumb {
 
 .status { font-weight: 600; }
 .status[data-status="under"] { color: var(--overage); }
-.status[data-status="healthy"] { color: #34d399; }
+.status[data-status="healthy"] { color: #B4D88B; }
 .status[data-status="expansion"] { color: var(--commit); }
 .status[data-status="breach"] { color: var(--breach); }
 .status {
@@ -304,8 +304,8 @@ input[type="range"]::-moz-range-thumb {
   color: var(--breach);
   font-size: 0.75rem;
   font-weight: 600;
-  background: rgb(251 113 133 / 0.1);
-  border: 1px solid rgb(251 113 133 / 0.45);
+  background: rgb(242 145 127 / 0.1);
+  border: 1px solid rgb(242 145 127 / 0.45);
   border-radius: 1rem;
 }
 
@@ -465,17 +465,17 @@ input[type="number"] {
     color-scheme: light;
     --canvas: #fff;
     --card: #fff;
-    --border: #d1d5db;
-    --border-strong: #9ca3af;
-    --ink: #111827;
-    --body: #1f2937;
-    --muted: #4b5563;
-    --commit: #0284c7;
-    --savings: #059669;
-    --overage: #d97706;
-    --breach: #be123c;
-    --seats: #94a3b8;
-    --unused: rgb(2 132 199 / 0.16);
+    --border: #D9DED4;
+    --border-strong: #859C90;
+    --ink: #222823;
+    --body: #36433C;
+    --muted: #565F59;
+    --commit: #176B61;
+    --savings: #4F7F2E;
+    --overage: #B4690E;
+    --breach: #B23A2E;
+    --seats: #859C90;
+    --unused: rgb(23 107 97 / 0.16);
     --gap: 2.5mm;
     --radius: 1.5mm;
   }
