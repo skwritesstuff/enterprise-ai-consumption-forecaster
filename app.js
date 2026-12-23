@@ -409,7 +409,7 @@ const ACTIONS = {
 function setPrintMode(printing) {
   theme = printing ? PRINT_THEME : SCREEN_THEME;
   if (!forecastChart) return;
-  for (const [chart, width, height] of [[forecastChart, 700, 220], [inferenceChart, 340, 165]]) {
+  for (const [chart, width, height] of [[forecastChart, 700, 185], [inferenceChart, 340, 165]]) {
     chart.options.devicePixelRatio = printing ? 3 : undefined;
     if (printing) chart.resize(width, height);
     else chart.resize();

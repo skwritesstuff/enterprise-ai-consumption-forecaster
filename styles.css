@@ -450,7 +450,7 @@ input[type="number"] {
 /* ── Print: one-page executive sheet ────────────────────────────────────── */
 
 @media print {
-  @page { margin: 12mm; }
+  @page { margin: 10mm; }
 
   :root {
     color-scheme: light;
@@ -467,7 +467,7 @@ input[type="number"] {
     --breach: #be123c;
     --seats: #94a3b8;
     --unused: rgb(2 132 199 / 0.16);
-    --gap: 3mm;
+    --gap: 2.5mm;
     --radius: 1.5mm;
   }
 
@@ -479,7 +479,7 @@ input[type="number"] {
   body { max-width: none; padding: 0; font-size: 8.5pt; line-height: 1.4; }
   .site-header { padding: 0 0 3mm; }
   h1 { font-size: 15pt; }
-  .subtitle { margin-top: 1mm; }
+  .subtitle { display: none; }
   .layout { display: block; margin: 0; }
   .scenario strong { font-size: 10pt; }
 
@@ -491,7 +491,7 @@ input[type="number"] {
   .card h2 { font-size: 9.5pt; }
   .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kpi, .kpi h2 { font-size: 7pt; }
-  .kpi .value { margin: 1mm 0; font-size: 14pt; }
+  .kpi .value { margin: 1mm 0; font-size: 13pt; }
   .status { padding: 0 1.5mm; font-size: 6pt; }
   .status[data-status="healthy"] { color: var(--savings); }
   .badge { font-size: 7.5pt; }
@@ -506,6 +506,6 @@ input[type="number"] {
   .playbook li { padding-left: 5mm; }
   .playbook h3 { font-size: 8.5pt; }
 
-  .site-footer { display: block; margin-top: 3mm; padding: 2mm 0 0; font-size: 7pt; }
+  .site-footer { display: block; margin-top: 2mm; padding: 1mm 0 0; font-size: 7pt; }
   .site-footer span { overflow-wrap: anywhere; }
 }

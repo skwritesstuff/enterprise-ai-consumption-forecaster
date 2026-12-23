@@ -163,7 +163,8 @@ export function buildQuery(presetId, inputs) {
  *   effective = blended × (1 − hitRate × cacheableShare × cacheDiscount)
  */
 export function effectiveRate(frontier, fast, routing, hitRate, cacheableShare) {
-  const blended = (1 - routing) * frontier + routing * fast;
+  // Equal tier prices must give exactly zero routing savings.
+  const blended = frontier - routing * (frontier - fast);
   return blended * (1 - hitRate * cacheableShare * CACHE_DISCOUNT);
 }
 
@@ -190,7 +191,19 @@ export function monthlyInferenceCost(inputs) {
  * by Month 12. Two units therefore run from 1.00x to 1.35x across the year.
  */
 export function adoptionFactor(month, units) {
-  return 1 + (ADOPTION_PER_ADDED_UNIT * (units - 1) * (month - 1)) / (MONTHS - 1);
+  return phasedQuantity(1, month, units);
+}
+
+// Multiply by the integer percentage before dividing so a half seat rounds up.
+function phasedQuantity(quantity, month, units) {
+  const scale = 100 * (MONTHS - 1);
+  const increase = Math.round(100 * ADOPTION_PER_ADDED_UNIT) * (units - 1) * (month - 1);
+  return quantity * (scale + increase) / scale;
+}
+
+// Remove floating-point noise at contractual boundaries without rounding usage to dollars.
+function snapBoundary(value, boundary) {
+  return Math.abs(value - boundary) <= 16 * Number.EPSILON * boundary ? boundary : value;
 }
 
 /** Usage above the monthly commit bills at list × the overage multiplier. */
@@ -218,16 +231,16 @@ export function forecast(inputs) {
     const month = index + 1;
     const adoption = adoptionFactor(month, inputs.units);
     const demand = adoption * (month >= inputs.spikeMonth ? inputs.spike : 1);
-    const activeSeats = Math.round(inputs.seats * adoption);
+    const activeSeats = Math.round(phasedQuantity(inputs.seats, month, inputs.units));
     const seatSpend = activeSeats * inputs.seatPrice;
-    const usage = base.optimized * demand;
+    const usage = snapBoundary(base.optimized * demand, inputs.commit);
     const overage = overageCharge(usage, inputs.commit, inputs.overage);
     return {
       month,
       activeSeats,
       seatSpend,
       usage,
-      naiveUsage: base.naive * demand,
+      naiveUsage: snapBoundary(base.naive * demand, inputs.commit),
       utilization: usage / inputs.commit,
       committedUsage: Math.min(usage, inputs.commit),
       unusedCommit: Math.max(0, inputs.commit - usage),
@@ -240,7 +253,7 @@ export function forecast(inputs) {
   const committedRunRate = contractedSeats + inputs.commit;
   const usage = sum(months, 'usage');
   const naiveUsage = sum(months, 'naiveUsage');
-  const utilization = usage / annualCommit;
+  const utilization = snapBoundary(snapBoundary(usage / annualCommit, HEALTHY_BAND.min), HEALTHY_BAND.max);
   const savings = naiveUsage - usage;
 
   return {
@@ -268,8 +281,20 @@ export function forecast(inputs) {
 
 /* ── Commercial recommendation ──────────────────────────────────────────── */
 
-const COMMIT_INCREMENT = 500;
-const roundUpCommit = (value) => Math.ceil(value / COMMIT_INCREMENT) * COMMIT_INCREMENT;
+function apiBill(months, commit, multiplier) {
+  return months.reduce((total, { usage }) => total + commit + overageCharge(usage, commit, multiplier), 0);
+}
+
+// Start at the current commitment. Keep it on ties and honor the rate-card limits.
+function bestCommit(months, current, multiplier, direction) {
+  let best = { commit: current, spend: apiBill(months, current, multiplier) };
+  const { min, max, step } = FIELDS.commit;
+  for (let commit = current + direction * step; commit >= min && commit <= max; commit += direction * step) {
+    const spend = apiBill(months, commit, multiplier);
+    if (spend < best.spend - 1e-6) best = { commit, spend };
+  }
+  return best;
+}
 
 /** What the seller asks for in return: a longer term first, then another unit. */
 function concession({ term, units }) {
@@ -291,14 +316,7 @@ export function recommendRestructure(inputs, result) {
   if (result.breachMonth === null) return hold;
 
   const affected = result.months.filter((row) => row.month >= result.breachMonth);
-  const spendUnder = (commit, multiplier) =>
-    affected.reduce((total, { usage }) => total + commit + overageCharge(usage, commit, multiplier), 0);
-
-  let best = { commit: inputs.commit, spend: spendUnder(inputs.commit, newOverage) };
-  for (let commit = inputs.commit; commit <= result.peak.usage + COMMIT_INCREMENT; commit += COMMIT_INCREMENT) {
-    const spend = spendUnder(commit, newOverage);
-    if (spend < best.spend) best = { commit, spend };
-  }
+  const best = bestCommit(affected, inputs.commit, newOverage, 1);
   if (best.commit === inputs.commit) return hold;
 
   return {
@@ -307,7 +325,7 @@ export function recommendRestructure(inputs, result) {
     newCommit: best.commit,
     commitIncrease: best.commit - inputs.commit,
     addedAcv: (best.commit - inputs.commit) * MONTHS,
-    buyerSavings: spendUnder(inputs.commit, inputs.overage) - best.spend,
+    buyerSavings: apiBill(affected, inputs.commit, inputs.overage) - best.spend,
   };
 }
 
@@ -363,19 +381,28 @@ function restructureBullet(inputs, result) {
     : `hold overage at the ${times(inputs.overage)} floor`;
 
   if (result.status.id === 'under') {
-    const rightSized = roundUpCommit(result.usage / MONTHS);
+    // A mid-year change can only save money on the six remaining monthly true-ups.
+    const remaining = result.months.slice(MONTHS / 2);
+    const best = bestCommit(remaining, inputs.commit, inputs.overage, -1);
+    const savings = apiBill(remaining, inputs.commit, inputs.overage) - best.spend;
+    const review = best.commit < inputs.commit
+      ? `If demand tracks the forecast, offer ${usd(best.commit)}/mo for Months 7–12 in exchange for ${play.ask}. `
+        + `At the current overage rate, that saves the buyer ${usd(savings)} over those six months.`
+      : 'No lower commit in the modeled range reduces the bill for Months 7–12.';
     return {
       title: 'Drive adoption before upselling',
-      text: `Hold the commit at ${usd(inputs.commit)}/mo and put the unused balance behind onboarding and new use cases. `
-        + `If usage is still below ${pct(HEALTHY_BAND.min)} at the mid-year review, offer to right-size to `
-        + `${usd(rightSized)}/mo in exchange for ${play.ask}.`,
+      text: `Use spare capacity for onboarding and review demand after Month 6. ${review}`,
     };
   }
   if (play.newCommit === null) {
+    const next = result.breachMonth === null
+      ? 'No overage is forecast. Review the commitment if demand changes.'
+      : play.newOverage < inputs.overage
+        ? `Offer to ${stepDown} in exchange for ${play.ask}.`
+        : 'Overage is already at the modeled floor.';
     return {
       title: 'Protect the commit',
-      text: `Keep the commit at ${usd(inputs.commit)}/mo; a step-up would not lower the buyer's bill. `
-        + `Offer to ${stepDown} in exchange for ${play.ask}.`,
+      text: `Keep the commit at ${usd(inputs.commit)}/mo within the modeled range. ${next}`,
     };
   }
 
@@ -391,11 +418,11 @@ function restructureBullet(inputs, result) {
 }
 
 function economicsBullet(inputs, result) {
-  if (result.savings < 1) {
+  if (result.savings === 0) {
     return {
-      title: 'Unit economics: no optimization yet',
-      text: `All traffic runs uncached on the frontier tier, at ${usd(result.naiveUsage)} a year. `
-        + 'Model routing and prompt caching are the first two levers to pull.',
+      title: 'No rate-card savings',
+      text: `At ${inputs.routing}% routing and ${inputs.caching}% cache hits, both scenarios cost `
+        + `${usd(result.usage)} a year. Check tier prices and cache eligibility.`,
     };
   }
   return {

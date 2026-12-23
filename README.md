@@ -46,7 +46,7 @@ overage(m) = max(0, usage(m) − commit) × overage multiplier
 spend(m)   = active seats × seat price + commit + overage(m)
 ```
 
-**Restructure play.** The suggested commit is the level that minimizes the buyer's bill from the breach month to year-end, paired with a 0.10x overage step-down. The current commit is one of the candidates, so the proposal never costs the buyer more.
+**Restructure play.** The playbook compares monthly API bills in $500 steps within the $5,000–$250,000 input range. For a step-up, it compares the current and higher commits from the first monthly breach through Month 12, with a 0.10x overage reduction subject to a 1.05x floor. For annual utilization below 85%, it compares the current and lower commits for Months 7–12 at the existing overage rate. It keeps the closest commitment on a tie. Savings cover only the indicated months at modeled usage and exclude any cost of extending the term or adding another unit.
 
 ### Assumptions
 

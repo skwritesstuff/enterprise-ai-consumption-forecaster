@@ -61,6 +61,55 @@ test('status thresholds: 85% and 115% are both inside the healthy band', () => {
   assert.equal(utilizationStatus(1.1501).id, 'breach');
 });
 
+test('decimal rate cards preserve exact monthly and annual boundaries', () => {
+  const flat = { commit: 5000, text: 1000, audio: 0, video: 0, units: 1, spike: 1, caching: 0 };
+  for (const [routing, textFrontier, textFast, expected] of [
+    [2, 4.26, 3.76, 0.85], [5, 5.23, 0.63, 1], [2, 5.78, 4.28, 1.15],
+  ]) {
+    const { result } = run('streaming', { ...flat, routing, textFrontier, textFast });
+    assert.equal(result.status.id, 'healthy');
+    assert.equal(result.utilization, expected);
+    if (expected === 1) {
+      assert.equal(result.breachMonth, null);
+      assert.equal(result.overageSpend, 0);
+    }
+  }
+});
+
+test('a half expansion seat rounds up before billing', () => {
+  const { result } = run('streaming', { seats: 110, units: 2 });
+  assert.equal(result.months[1].activeSeats, 114);
+  assert.equal(result.months[1].seatSpend, 6840);
+});
+
+test('equal rate cards cannot create negative savings or claim routing is off', () => {
+  const { inputs, result } = run('streaming', {
+    text: 2000, textFast: 0.1, textFrontier: 0.1, audio: 0, video: 0, routing: 18, caching: 0,
+  });
+  assert.equal(result.savings, 0);
+  assert.match(buildPlaybook(inputs, result)[2].text, /18% routing/);
+});
+
+test('midyear right-sizing accounts for late overages and honors the commit floor', () => {
+  const { inputs, result } = run('enterprise-rollout');
+  const bill = (commit) => result.months.slice(6).reduce((sum, row) =>
+    sum + commit + Math.max(0, row.usage - commit) * inputs.overage, 0);
+  assert.ok(bill(39500) > bill(50000));
+  close(bill(50000) - bill(46500), 5839.64);
+  assert.match(buildPlaybook(inputs, result)[1].text, /\$46,500\/mo.*\$5,840/);
+  const zero = run('streaming', { commit: 5000, textFrontier: 0, audioFrontier: 0, videoFrontier: 0 });
+  assert.equal(zero.result.savingsPct, 0);
+  assert.doesNotMatch(buildPlaybook(zero.inputs, zero.result)[1].text, /\$0\/mo/);
+});
+
+test('step-ups stay within the adjustable commit range even at peak demand', () => {
+  const { inputs, result } = run('streaming', {
+    commit: 250000, audio: 500000, audioFrontier: 5, routing: 0, caching: 0, spike: 4,
+  });
+  assert.equal(result.breachMonth, 1);
+  assert.equal(recommendRestructure(inputs, result).newCommit, null);
+});
+
 test('restructure steps the commit up without ever costing the buyer more', () => {
   const { inputs, result } = run('streaming');
   const play = recommendRestructure(inputs, result);
