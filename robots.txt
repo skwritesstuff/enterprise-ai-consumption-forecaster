@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/sitemap.xml

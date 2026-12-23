@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.4.1/; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <title>Enterprise AI Consumption &amp; Expansion Forecaster</title>
+  <meta name="description" content="Hybrid seat + API/multimodal commit modeling, usage-spike stress testing, and model-routing economics for enterprise AI deals. Free, browser-only, illustrative rates.">
+  <meta name="author" content="Seamus Kelleher">
+  <meta property="article:published_time" content="2026-12-23T00:00:00-05:00">
+  <link rel="canonical" href="https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0b0f17">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Enterprise AI Consumption &amp; Expansion Forecaster">
+  <meta property="og:title" content="Enterprise AI Consumption &amp; Expansion Forecaster">
+  <meta property="og:description" content="Hybrid seat + API/multimodal commit modeling, usage-spike stress testing, and model-routing economics for enterprise AI deals.">
+  <meta property="og:url" content="https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/">
+  <meta property="og:image" content="https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/assets/og-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Enterprise AI Consumption &amp; Expansion Forecaster, with a 12-month chart of committed spend and usage-spike overage.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Enterprise AI Consumption &amp; Expansion Forecaster">
+  <meta name="twitter:description" content="Hybrid seat + API/multimodal commit modeling, usage-spike stress testing, and model-routing economics for enterprise AI deals.">
+  <meta name="twitter:image" content="https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/assets/og-preview.png">
+  <meta name="twitter:image:alt" content="Enterprise AI Consumption &amp; Expansion Forecaster, with a 12-month chart of committed spend and usage-spike overage.">
+
+  <link rel="preload" href="./assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#dashboard">Skip to dashboard</a>
+
+  <header class="site-header">
+    <div>
+      <h1>Enterprise AI Consumption &amp; Expansion Forecaster</h1>
+      <p class="subtitle">Hybrid seat + API/multimodal commit modeling, usage-spike stress testing, and model-routing economics for enterprise AI deals.</p>
+    </div>
+    <a class="button screen-only" href="https://github.com/skwritesstuff/enterprise-ai-consumption-forecaster" target="_blank" rel="noopener noreferrer">View source on GitHub ↗</a>
+  </header>
+
+  <noscript><p class="notice">This forecaster runs entirely in your browser and needs JavaScript to calculate a scenario.</p></noscript>
+
+  <main>
+    <section class="presets screen-only" aria-labelledby="presets-title">
+      <h2 id="presets-title" class="section-label">Deal scenarios</h2>
+      <div class="preset-grid">
+        <button type="button" class="preset" data-preset="streaming" aria-pressed="false">
+          <strong>Streaming &amp; Media Network</strong>
+          <span>Live sports surge, video-heavy</span>
+        </button>
+        <button type="button" class="preset" data-preset="digital-native" aria-pressed="false">
+          <strong>Digital-Native Scale-Up</strong>
+          <span>API-first, reasoning-heavy</span>
+        </button>
+        <button type="button" class="preset" data-preset="broadcast-ops" aria-pressed="false">
+          <strong>Live Venue &amp; Broadcast Ops</strong>
+          <span>Seasonal peaks, 24-month term</span>
+        </button>
+        <button type="button" class="preset" data-preset="enterprise-rollout" aria-pressed="false">
+          <strong>Multi-Unit Enterprise Rollout</strong>
+          <span>Seat-led, organic ramp</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="layout">
+      <!-- Range limits and steps come from FIELDS in model.js, the single source of truth. -->
+      <form class="rail card screen-only" id="controls" aria-label="Deal inputs">
+        <section aria-labelledby="commercial-title">
+          <h2 id="commercial-title" class="section-label">Commercial structure</h2>
+          <div class="control">
+            <label for="seats">Enterprise seats</label>
+            <output for="seats" data-output="seats"></output>
+            <input type="range" id="seats" data-field="seats">
+          </div>
+          <div class="control">
+            <label for="seatPrice">Seat price</label>
+            <output for="seatPrice" data-output="seatPrice"></output>
+            <input type="range" id="seatPrice" data-field="seatPrice">
+          </div>
+          <div class="control">
+            <label for="commit">API / multimodal commit</label>
+            <output for="commit" data-output="commit"></output>
+            <input type="range" id="commit" data-field="commit">
+          </div>
+          <div class="control">
+            <label for="overage">Overage rate multiplier</label>
+            <output for="overage" data-output="overage"></output>
+            <input type="range" id="overage" data-field="overage">
+          </div>
+          <fieldset class="pills">
+            <legend>Contract term</legend>
+            <label><input type="radio" name="term" value="12" data-field="term"><span>12 mo</span></label>
+            <label><input type="radio" name="term" value="24" data-field="term"><span>24 mo</span></label>
+            <label><input type="radio" name="term" value="36" data-field="term"><span>36 mo</span></label>
+          </fieldset>
+        </section>
+
+        <section aria-labelledby="workload-title">
+          <h2 id="workload-title" class="section-label">Workload &amp; inference optimization</h2>
+          <div class="control">
+            <label for="text">Text / reasoning volume</label>
+            <output for="text" data-output="text"></output>
+            <input type="range" id="text" data-field="text">
+          </div>
+          <div class="control">
+            <label for="audio">Audio / realtime</label>
+            <output for="audio" data-output="audio"></output>
+            <input type="range" id="audio" data-field="audio">
+          </div>
+          <div class="control">
+            <label for="video">Video / vision</label>
+            <output for="video" data-output="video"></output>
+            <input type="range" id="video" data-field="video">
+            <a class="hint" href="https://skwritesstuff.github.io/token-pruning-sandbox/" target="_blank" rel="noopener noreferrer">Explore video token &amp; quantization trade-offs -&gt;</a>
+          </div>
+          <div class="control savings">
+            <label for="routing">Smart model routing</label>
+            <output for="routing" data-output="routing"></output>
+            <input type="range" id="routing" data-field="routing" aria-describedby="routing-hint">
+            <p class="hint" id="routing-hint">Share of traffic moved from the frontier to the fast tier</p>
+          </div>
+          <div class="control savings">
+            <label for="caching">Prompt caching hit rate</label>
+            <output for="caching" data-output="caching"></output>
+            <input type="range" id="caching" data-field="caching">
+          </div>
+        </section>
+
+        <section aria-labelledby="stress-title">
+          <h2 id="stress-title" class="section-label">Adoption &amp; expansion stress test</h2>
+          <div class="control stress">
+            <label for="spike">Mid-contract usage spike</label>
+            <output for="spike" data-output="spike"></output>
+            <input type="range" id="spike" data-field="spike">
+          </div>
+          <div class="control stress">
+            <label for="spikeMonth">Spike start</label>
+            <output for="spikeMonth" data-output="spikeMonth"></output>
+            <input type="range" id="spikeMonth" data-field="spikeMonth" aria-describedby="spike-hint">
+            <p class="hint" id="spike-hint">Held through Month 12, the conservative case</p>
+          </div>
+          <fieldset class="pills" aria-describedby="units-hint">
+            <legend>Multi-unit expansion</legend>
+            <label><input type="radio" name="units" value="1" data-field="units"><span>1 BU</span></label>
+            <label><input type="radio" name="units" value="2" data-field="units"><span>2 BUs</span></label>
+            <label><input type="radio" name="units" value="3" data-field="units"><span>3 BUs</span></label>
+          </fieldset>
+          <p class="hint" id="units-hint">Each adds 35% to seats and usage by Month 12</p>
+        </section>
+
+        <!-- Mobile only: keeps the headline numbers in view while editing inputs. -->
+        <a class="readout" href="#dashboard" aria-hidden="true" tabindex="-1">
+          <span>Utilization <b data-text="utilization"></b></span>
+          <span>Year-1 spend <b data-text="totalSpend"></b></span>
+        </a>
+      </form>
+
+      <section class="dashboard" id="dashboard" aria-label="Executive dashboard" tabindex="-1">
+        <div class="toolbar">
+          <p class="scenario">
+            <span class="section-label">Scenario</span>
+            <strong data-text="scenario"></strong>
+            <span class="tag" data-customized hidden>Customized</span>
+          </p>
+          <div class="actions screen-only">
+            <button type="button" class="button primary" data-action="copy-summary">Copy Executive Deal Summary</button>
+            <button type="button" class="button" data-action="copy-link">Copy Scenario Link</button>
+            <button type="button" class="button" data-action="print">Print / Save 1-Page PDF</button>
+          </div>
+        </div>
+
+        <dl class="print-only print-inputs" data-print-inputs></dl>
+
+        <div class="kpis">
+          <article class="card kpi">
+            <h2><i class="swatch commit" aria-hidden="true"></i>Committed annual ACV</h2>
+            <p class="value" data-text="committedAcv"></p>
+            <p data-text="committedAcvSplit"></p>
+            <p data-text="committedTcv"></p>
+          </article>
+          <article class="card kpi">
+            <h2><i class="swatch overage" aria-hidden="true"></i>Projected Year-1 spend</h2>
+            <p class="value" data-text="totalSpend"></p>
+            <p data-text="totalSpendDelta"></p>
+            <p data-text="overageSpend"></p>
+            <p data-text="expansionSeatSpend"></p>
+          </article>
+          <article class="card kpi">
+            <h2><i class="swatch savings" aria-hidden="true"></i>Routing + caching savings</h2>
+            <p class="value" data-text="savings"></p>
+            <p data-text="savingsPct"></p>
+            <p data-text="savingsSplit"></p>
+          </article>
+          <article class="card kpi">
+            <h2>Commit utilization</h2>
+            <p class="value" data-text="utilization"></p>
+            <p class="status" data-status aria-live="polite"></p>
+            <div class="meter" data-meter aria-hidden="true"></div>
+            <p data-text="peak"></p>
+          </article>
+        </div>
+
+        <article class="card chart-card">
+          <header>
+            <div>
+              <h2>12-month commit vs. projected consumption</h2>
+              <p>Monthly spend by component, before any restructure</p>
+            </div>
+            <span class="badge" data-breach-badge hidden></span>
+          </header>
+          <ul class="legend" aria-label="Chart legend">
+            <li><i class="swatch seats"></i>Seats</li>
+            <li><i class="swatch commit"></i>Committed API usage</li>
+            <li><i class="swatch unused"></i>Unused commit</li>
+            <li><i class="swatch overage"></i>Overage</li>
+            <li><i class="swatch line"></i>Committed run-rate <span class="num" data-text="committedRunRate"></span></li>
+          </ul>
+          <div class="chart forecast"><canvas id="forecast-chart" role="img"></canvas></div>
+        </article>
+
+        <div class="split">
+          <article class="card chart-card">
+            <header>
+              <div>
+                <h2>Annual inference cost</h2>
+                <p><span class="num" data-text="savings"></span> saved, a <span class="num" data-text="savingsPctOnly"></span> reduction</p>
+              </div>
+            </header>
+            <div class="chart inference"><canvas id="inference-chart" role="img"></canvas></div>
+            <p class="hint">Usage valued at the rate card, before any overage premium</p>
+          </article>
+
+          <article class="card playbook">
+            <h2>Deal-desk playbook</h2>
+            <ol data-playbook></ol>
+          </article>
+        </div>
+
+        <details class="card screen-only">
+          <summary>Monthly detail</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Monthly detail table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Month</th><th scope="col">Active seats</th><th scope="col">Seat spend</th>
+                  <th scope="col">API usage</th><th scope="col">Utilization</th><th scope="col">Overage</th>
+                  <th scope="col">Total spend</th>
+                </tr>
+              </thead>
+              <tbody data-monthly></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="card screen-only">
+          <summary>Rate card and assumptions</summary>
+          <p>These list prices are illustrative placeholders. Replace them with any vendor's published pricing; the scenario link carries your changes.</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Rate card">
+            <table class="rates">
+              <thead>
+                <tr><th scope="col">Workload</th><th scope="col">Frontier tier ($)</th><th scope="col">Fast tier ($)</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Text / reasoning, per 1M tokens (blended)</th>
+                  <td><input type="number" inputmode="decimal" data-field="textFrontier" aria-label="Text frontier rate, dollars per 1M tokens"></td>
+                  <td><input type="number" inputmode="decimal" data-field="textFast" aria-label="Text fast-tier rate, dollars per 1M tokens"></td>
+                </tr>
+                <tr>
+                  <th scope="row">Audio / realtime, per minute</th>
+                  <td><input type="number" inputmode="decimal" data-field="audioFrontier" aria-label="Audio frontier rate, dollars per minute"></td>
+                  <td><input type="number" inputmode="decimal" data-field="audioFast" aria-label="Audio fast-tier rate, dollars per minute"></td>
+                </tr>
+                <tr>
+                  <th scope="row">Video / vision, per hour</th>
+                  <td><input type="number" inputmode="decimal" data-field="videoFrontier" aria-label="Video frontier rate, dollars per hour"></td>
+                  <td><input type="number" inputmode="decimal" data-field="videoFast" aria-label="Video fast-tier rate, dollars per hour"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="assumptions">
+            <li>The API commit is take-or-pay and trues up monthly, with no rollover.</li>
+            <li>Usage above the commit bills at the rate card times the overage multiplier.</li>
+            <li>A cache hit takes 75% off cacheable input: 60% of text, 25% of audio and 30% of video cost.</li>
+            <li>Expansion seats bill at the contracted seat price as they activate.</li>
+            <li>Utilization is Year-1 usage divided by the annualized commit.</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Illustrative enterprise AI rate-card model — adjust inputs to any vendor's published pricing.</p>
+    <p class="print-only">Live scenario: <span data-text="scenarioUrl"></span></p>
+    <nav class="screen-only" aria-label="Related work">
+      <a href="https://skwritesstuff.github.io/token-pruning-sandbox/">Token Pruning &amp; Latency Simulator</a>
+      <a href="https://skwritesstuff.github.io/school-or-work/">School or Work</a>
+      <a href="https://seamus.online">seamus.online</a>
+    </nav>
+  </footer>
+
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+</body>
+</html>
