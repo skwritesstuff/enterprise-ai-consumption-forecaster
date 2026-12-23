@@ -16,17 +16,17 @@ export const MONTHS = 12;
 /**
  * List price per unit, by model tier.
  *   text  — $ per 1M tokens, one blended rate across input, output and
- *           reasoning tokens (weighted toward reasoning-heavy work)
+ *           reasoning tokens (the frontier tier is a reasoning model)
  *   audio — $ per realtime minute
  *   video — $ per hour of video / vision analysed
  */
 export const DEFAULT_RATES = Object.freeze({
-  textFrontier: 45,
-  textFast: 6,
-  audioFrontier: 0.1,
+  textFrontier: 15,
+  textFast: 2,
+  audioFrontier: 0.09,
   audioFast: 0.03,
-  videoFrontier: 1.8,
-  videoFast: 0.45,
+  videoFrontier: 2.5,
+  videoFast: 0.6,
 });
 
 /** Share of each workload's cost that is repeatable context, so can be cached. */
@@ -38,8 +38,11 @@ export const CACHE_DISCOUNT = 0.75;
 /** Seat and API adoption added by each business unit beyond the first. */
 export const ADOPTION_PER_ADDED_UNIT = 0.35;
 
-/** Annual commit-utilization thresholds that drive the status pill. */
-export const HEALTHY_BAND = Object.freeze({ min: 0.85, max: 1.15 });
+/**
+ * Year-1 utilization bands for a pool that lasts the year. Exhausting the pool
+ * overrides them: see `riskStatus`.
+ */
+export const BANDS = Object.freeze({ healthy: 0.75, expansion: 0.95 });
 
 /* ── Input schema: the single source of truth for limits, steps, defaults ── */
 
@@ -49,7 +52,7 @@ export const FIELDS = Object.freeze({
   commit: { min: 5000, max: 250000, step: 500 },
   overage: { min: 1.05, max: 1.4, step: 0.05 },
   term: { options: [12, 24, 36] },
-  text: { min: 10, max: 2000, step: 10 },
+  text: { min: 10, max: 10000, step: 10 },
   audio: { min: 0, max: 500000, step: 1000 },
   video: { min: 0, max: 10000, step: 50 },
   routing: { min: 0, max: 85, step: 1 },
@@ -79,7 +82,7 @@ export const PRESETS = Object.freeze({
     name: 'Streaming & Media Network',
     inputs: {
       seats: 500, seatPrice: 60, commit: 18000, overage: 1.25, term: 12,
-      text: 180, audio: 45000, video: 3200, routing: 55, caching: 40,
+      text: 360, audio: 45000, video: 3200, routing: 55, caching: 40,
       spike: 2.8, spikeMonth: 4, units: 2,
     },
   },
@@ -87,7 +90,7 @@ export const PRESETS = Object.freeze({
     name: 'Digital-Native Scale-Up',
     inputs: {
       seats: 300, seatPrice: 60, commit: 35000, overage: 1.25, term: 12,
-      text: 850, audio: 20000, video: 400, routing: 60, caching: 45,
+      text: 2100, audio: 20000, video: 400, routing: 60, caching: 45,
       spike: 2.2, spikeMonth: 5, units: 3,
     },
   },
@@ -95,7 +98,7 @@ export const PRESETS = Object.freeze({
     name: 'Live Venue & Broadcast Ops',
     inputs: {
       seats: 150, seatPrice: 65, commit: 22000, overage: 1.2, term: 24,
-      text: 300, audio: 35000, video: 2400, routing: 50, caching: 35,
+      text: 750, audio: 35000, video: 2400, routing: 50, caching: 35,
       spike: 1.8, spikeMonth: 6, units: 2,
     },
   },
@@ -103,7 +106,7 @@ export const PRESETS = Object.freeze({
     name: 'Multi-Unit Enterprise Rollout',
     inputs: {
       seats: 1500, seatPrice: 55, commit: 50000, overage: 1.2, term: 24,
-      text: 1100, audio: 60000, video: 500, routing: 65, caching: 50,
+      text: 2900, audio: 60000, video: 500, routing: 65, caching: 50,
       spike: 1.6, spikeMonth: 5, units: 3,
     },
   },
@@ -206,26 +209,33 @@ function snapBoundary(value, boundary) {
   return Math.abs(value - boundary) <= 16 * Number.EPSILON * boundary ? boundary : value;
 }
 
-/** Usage above the monthly commit bills at list × the overage multiplier. */
-const overageCharge = (usage, commit, multiplier) => Math.max(0, usage - commit) * multiplier;
-
 const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 
-export function utilizationStatus(utilization) {
-  if (utilization < HEALTHY_BAND.min) return { id: 'under', label: 'Under-Utilized · Drive Adoption' };
-  if (utilization <= HEALTHY_BAND.max) return { id: 'healthy', label: 'Healthy Commit Band' };
-  return { id: 'breach', label: 'Restructure / Expansion Trigger' };
+/**
+ * Worst case first: a pool that runs out is a breach whatever the average says,
+ * so a "Healthy" pill can never sit beside an exhaustion badge.
+ */
+export function riskStatus(utilization, exhaustionMonth) {
+  if (exhaustionMonth !== null) return { id: 'breach', label: 'Breach / Restructure Risk' };
+  if (utilization < BANDS.healthy) return { id: 'under', label: 'Under-Utilized' };
+  if (utilization <= BANDS.expansion) return { id: 'healthy', label: 'Healthy' };
+  return { id: 'expansion', label: 'Expansion Ready' };
 }
 
 /**
- * Twelve-month forecast. Commercial assumptions:
- *   • the API commit is take-or-pay and trues up monthly (no rollover)
- *   • the spike is a step change held through Month 12 — the conservative case
+ * Twelve-month forecast on an annual drawdown pool. Commercial assumptions:
+ *   • the pool is 12 × the monthly commit; usage draws it down in order, so a
+ *     quiet month carries its balance forward to a busy one
+ *   • usage bills at list × the overage multiplier only once the pool is empty
+ *   • any balance left after Month 12 expires, and is charged to that month
+ *   • the traffic spike is a sustained step change, held through Month 12
  *   • expansion seats bill at the contracted seat price as they activate
  */
 export function forecast(inputs) {
   const base = monthlyInferenceCost(inputs);
   const contractedSeats = inputs.seats * inputs.seatPrice;
+  const annualCommit = inputs.commit * MONTHS;
+  let cumulativeUsage = 0;
 
   const months = Array.from({ length: MONTHS }, (_, index) => {
     const month = index + 1;
@@ -234,27 +244,38 @@ export function forecast(inputs) {
     const activeSeats = Math.round(phasedQuantity(inputs.seats, month, inputs.units));
     const seatSpend = activeSeats * inputs.seatPrice;
     const usage = snapBoundary(base.optimized * demand, inputs.commit);
-    const overage = overageCharge(usage, inputs.commit, inputs.overage);
+
+    const poolBefore = Math.max(0, annualCommit - cumulativeUsage);
+    cumulativeUsage = snapBoundary(cumulativeUsage + usage, annualCommit);
+    const poolRemaining = Math.max(0, annualCommit - cumulativeUsage);
+    const committedUsage = poolBefore - poolRemaining;
+    // Only the part of the month that the pool could not cover bills as overage.
+    const overageUsage = cumulativeUsage > annualCommit ? usage - committedUsage : 0;
+    const overage = overageUsage * inputs.overage;
+    const expiredCommit = month === MONTHS ? poolRemaining : 0;
+
     return {
       month,
       activeSeats,
       seatSpend,
       usage,
       naiveUsage: snapBoundary(base.naive * demand, inputs.commit),
-      utilization: usage / inputs.commit,
-      committedUsage: Math.min(usage, inputs.commit),
-      unusedCommit: Math.max(0, inputs.commit - usage),
+      cumulativeUsage,
+      poolUsed: cumulativeUsage / annualCommit,
+      poolRemaining,
+      committedUsage,
+      expiredCommit,
       overage,
-      total: seatSpend + inputs.commit + overage,
+      total: seatSpend + committedUsage + expiredCommit + overage,
     };
   });
 
-  const annualCommit = inputs.commit * MONTHS;
   const committedRunRate = contractedSeats + inputs.commit;
-  const usage = sum(months, 'usage');
+  const usage = cumulativeUsage;
   const naiveUsage = sum(months, 'naiveUsage');
-  const utilization = snapBoundary(snapBoundary(usage / annualCommit, HEALTHY_BAND.min), HEALTHY_BAND.max);
-  const savings = naiveUsage - usage;
+  const utilization = Object.values(BANDS).reduce(snapBoundary, usage / annualCommit);
+  const savings = naiveUsage - sum(months, 'usage');
+  const exhaustionMonth = months.find((row) => row.cumulativeUsage > annualCommit)?.month ?? null;
 
   return {
     months,
@@ -265,32 +286,36 @@ export function forecast(inputs) {
     totalSpend: sum(months, 'total'),
     overageSpend: sum(months, 'overage'),
     expansionSeatSpend: sum(months, 'seatSpend') - contractedSeats * MONTHS,
-    unusedCommit: sum(months, 'unusedCommit'),
+    unusedCommit: months[MONTHS - 1].poolRemaining,
     usage,
     naiveUsage,
     savings,
     savingsPct: naiveUsage > 0 ? savings / naiveUsage : 0,
     utilization,
     naiveUtilization: naiveUsage / annualCommit,
-    status: utilizationStatus(utilization),
-    // Demand never falls within the year, so every month after this one breaches too.
-    breachMonth: months.find((row) => row.usage > inputs.commit)?.month ?? null,
-    peak: months[MONTHS - 1],
+    exhaustionMonth,
+    status: riskStatus(utilization, exhaustionMonth),
+    finalMonth: months[MONTHS - 1],
   };
 }
 
 /* ── Commercial recommendation ──────────────────────────────────────────── */
 
-function apiBill(months, commit, multiplier) {
-  return months.reduce((total, { usage }) => total + commit + overageCharge(usage, commit, multiplier), 0);
+/** What a year of API usage costs against a pool, at a given overage multiplier. */
+function apiBill(usage, pool, multiplier) {
+  return pool + Math.max(0, usage - pool) * multiplier;
 }
 
-// Start at the current commitment. Keep it on ties and honor the rate-card limits.
-function bestCommit(months, current, multiplier, direction) {
-  let best = { commit: current, spend: apiBill(months, current, multiplier) };
+/**
+ * Cheapest monthly commit for the buyer, searching away from the current one in
+ * $500 steps. `direction` is +1 for a step-up and −1 for a right-size. Keeps the
+ * current commit on ties and never leaves the adjustable commit range.
+ */
+function bestCommit({ usage, current, multiplier, direction, poolFor }) {
+  let best = { commit: current, spend: apiBill(usage, poolFor(current), multiplier) };
   const { min, max, step } = FIELDS.commit;
   for (let commit = current + direction * step; commit >= min && commit <= max; commit += direction * step) {
-    const spend = apiBill(months, commit, multiplier);
+    const spend = apiBill(usage, poolFor(commit), multiplier);
     if (spend < best.spend - 1e-6) best = { commit, spend };
   }
   return best;
@@ -303,29 +328,53 @@ function concession({ term, units }) {
   return 'an early 36-month renewal';
 }
 
+const annualPool = (commit) => commit * MONTHS;
+
 /**
- * Pair a 0.10x overage step-down (floor 1.05x) with the commit level that
- * minimizes the buyer's bill from the breach month to year-end. Today's commit
- * is one of the candidates, so the proposal never costs the buyer more.
- * `newCommit` is null when no step-up beats the current commit.
+ * The commercial move for each status, always priced from the buyer's side:
+ *
+ *   breach    → step-up:    enlarge this year's pool before it runs out
+ *   expansion → next-year:  size Year 2 to the Month 12 run-rate
+ *   under     → right-size: lower the commit for Months 7–12 only
+ *   healthy   → hold
+ *
+ * Step-ups also take 0.10x off the overage multiplier (floor 1.05x). Today's
+ * commit is always a candidate, so `buyerSavings` is never negative; if nothing
+ * beats it the play is `hold` and `newCommit` is null.
  */
 export function recommendRestructure(inputs, result) {
+  const { commit, overage } = inputs;
   const ask = concession(inputs);
-  const newOverage = Math.max(FIELDS.overage.min, Number((inputs.overage - 0.1).toFixed(2)));
-  const hold = { ask, newOverage, newCommit: null };
-  if (result.breachMonth === null) return hold;
+  const newOverage = Math.max(FIELDS.overage.min, Number((overage - 0.1).toFixed(2)));
+  const hold = { play: 'hold', ask, newOverage, newCommit: null, buyerSavings: 0 };
 
-  const affected = result.months.filter((row) => row.month >= result.breachMonth);
-  const best = bestCommit(affected, inputs.commit, newOverage, 1);
-  if (best.commit === inputs.commit) return hold;
+  if (result.status.id === 'healthy') return hold;
 
+  if (result.status.id === 'under') {
+    // Months 1–6 are already billed at the current commit; only the rest can change.
+    const half = MONTHS / 2;
+    const poolFor = (candidate) => half * commit + half * candidate;
+    const best = bestCommit({ usage: result.usage, current: commit, multiplier: overage, direction: -1, poolFor });
+    if (best.commit === commit) return hold;
+    return {
+      ...hold,
+      play: 'right-size',
+      newOverage: overage,
+      newCommit: best.commit,
+      buyerSavings: apiBill(result.usage, result.annualCommit, overage) - best.spend,
+    };
+  }
+
+  const isBreach = result.status.id === 'breach';
+  const usage = isBreach ? result.usage : result.finalMonth.usage * MONTHS;
+  const best = bestCommit({ usage, current: commit, multiplier: newOverage, direction: 1, poolFor: annualPool });
+  if (best.commit === commit) return hold;
   return {
-    ask,
-    newOverage,
+    ...hold,
+    play: isBreach ? 'step-up' : 'next-year',
     newCommit: best.commit,
-    commitIncrease: best.commit - inputs.commit,
-    addedAcv: (best.commit - inputs.commit) * MONTHS,
-    buyerSavings: apiBill(affected, inputs.commit, inputs.overage) - best.spend,
+    addedAcv: annualPool(best.commit - commit),
+    buyerSavings: apiBill(usage, result.annualCommit, overage) - best.spend,
   };
 }
 
@@ -338,82 +387,102 @@ const numberFormat = new Intl.NumberFormat('en-US');
 
 export const usd = (value) => usdFormat.format(Math.round(value) || 0);
 export const pct = (ratio) => `${Math.round(ratio * 100)}%`;
+
+/** Whole percent, unless rounding would appear to cross a status threshold: 74.6%, 100.2%. */
+export function bandPct(ratio) {
+  const rounded = Math.round(ratio * 100) / 100;
+  const faithful = [BANDS.healthy, BANDS.expansion, 1]
+    .every((edge) => Math.sign(ratio - edge) === Math.sign(rounded - edge));
+  return faithful ? pct(ratio) : `${(ratio * 100).toFixed(1)}%`;
+}
+
 export const count = (value) => numberFormat.format(value);
 export const times = (value, digits = 2) => `${value.toFixed(digits)}x`;
 
 /* ── Executive narrative ────────────────────────────────────────────────── */
 
 function timingBullet(inputs, result) {
-  const { status, breachMonth, months, peak } = result;
-  const burn = `${pct(result.utilization)} of commit across Year 1`;
+  const { status, exhaustionMonth, unusedCommit } = result;
+  const pool = `${usd(result.annualCommit)} annual pool`;
+  const drawn = `Usage draws down ${bandPct(result.utilization)} of the ${pool}`;
 
+  if (status.id === 'breach') {
+    const left = MONTHS - exhaustionMonth;
+    const timing = left === 0 ? 'the final month' : `${left} month${left > 1 ? 's' : ''} before year-end`;
+    return {
+      title: `Commit exhausted in Month ${exhaustionMonth}`,
+      text: `Cumulative usage passes the ${pool} in Month ${exhaustionMonth}, ${timing}, and finishes Year 1 at `
+        + `${bandPct(result.utilization)}. Everything past the pool bills at ${times(inputs.overage)}: `
+        + `${usd(result.overageSpend)} of unbudgeted overage.`,
+    };
+  }
   if (status.id === 'under') {
-    const gap = result.annualCommit * HEALTHY_BAND.min - result.usage;
-    const crossing = breachMonth
-      ? `Burn does not cross the commit until Month ${breachMonth}.`
-      : `Burn never crosses the commit; it peaks at ${pct(peak.utilization)} in Month ${peak.month}.`;
+    const gap = (result.annualCommit * BANDS.healthy - result.usage) / MONTHS;
     return {
       title: 'Adoption gap',
-      text: `Usage averages ${burn}, leaving ${usd(result.unusedCommit)} of prepaid API spend unused. `
-        + `${crossing} Reaching the ${pct(HEALTHY_BAND.min)} floor takes another ${usd(gap / MONTHS)}/mo of usage.`,
+      text: `${drawn}, leaving ${usd(unusedCommit)} to expire after Month ${MONTHS}. `
+        + `Reaching the ${pct(BANDS.healthy)} healthy floor takes another ${usd(gap)}/mo of usage.`,
     };
   }
-  if (breachMonth === null) {
+  if (status.id === 'healthy') {
     return {
-      title: 'No breach forecast',
-      text: `Usage averages ${burn} and peaks at ${pct(peak.utilization)} in Month ${peak.month}, `
-        + `so the ${usd(inputs.commit)}/mo commit holds all year.`,
+      title: 'Pool lasts the year',
+      text: `${drawn}, with no overage and ${usd(unusedCommit)} of headroom at Month ${MONTHS}.`,
     };
   }
-  const crossing = months[breachMonth - 1];
+  const runRate = result.finalMonth.usage / inputs.commit;
   return {
-    title: `Commit breach in Month ${breachMonth}`,
-    text: `Burn reaches ${usd(crossing.usage)} against the ${usd(inputs.commit)} commit in Month ${breachMonth} `
-      + `(${pct(crossing.utilization)}) and averages ${burn}. At ${times(inputs.overage)}, that is `
-      + `${usd(result.overageSpend)} of unbudgeted overage by Month ${MONTHS}.`,
+    title: 'Pool fully used, no overage',
+    text: `${drawn}, with ${usd(unusedCommit)} left at Month ${MONTHS}. `
+      + (runRate > 1
+        ? `Month ${MONTHS} usage alone runs at ${pct(runRate)} of the monthly commit, so a repeat year would exhaust the pool early.`
+        : `Month ${MONTHS} usage stays within the monthly commit, so the pool can absorb a repeat year.`),
   };
 }
 
 function restructureBullet(inputs, result) {
-  const play = recommendRestructure(inputs, result);
-  const stepDown = play.newOverage < inputs.overage
-    ? `step overage down from ${times(inputs.overage)} to ${times(play.newOverage)}`
+  const { play, ask, newOverage, newCommit, buyerSavings, addedAcv } = recommendRestructure(inputs, result);
+  const stepDown = newOverage < inputs.overage
+    ? `step overage down from ${times(inputs.overage)} to ${times(newOverage)}`
     : `hold overage at the ${times(inputs.overage)} floor`;
 
+  if (play === 'step-up') {
+    const deadline = result.exhaustionMonth > 1 ? `Before Month ${result.exhaustionMonth}` : 'At signing';
+    return {
+      title: 'Restructure ahead of the breach',
+      text: `${deadline}, raise the commit from ${usd(inputs.commit)} to ${usd(newCommit)}/mo `
+        + `(a ${usd(annualPool(newCommit))} pool) and ${stepDown}, in exchange for ${ask}. `
+        + `The buyer pays ${usd(buyerSavings)} less in Year 1; the seller adds ${usd(addedAcv)} of annual commit.`,
+    };
+  }
+  if (play === 'next-year') {
+    return {
+      title: 'Expand for Year 2',
+      text: `For Year 2, raise the commit from ${usd(inputs.commit)} to ${usd(newCommit)}/mo and ${stepDown}, `
+        + `in exchange for ${ask}. If usage holds at the Month ${MONTHS} level, the buyer pays ${usd(buyerSavings)} less than `
+        + `on current terms; the seller adds ${usd(addedAcv)} of annual commit.`,
+    };
+  }
   if (result.status.id === 'under') {
-    // A mid-year change can only save money on the six remaining monthly true-ups.
-    const remaining = result.months.slice(MONTHS / 2);
-    const best = bestCommit(remaining, inputs.commit, inputs.overage, -1);
-    const savings = apiBill(remaining, inputs.commit, inputs.overage) - best.spend;
-    const review = best.commit < inputs.commit
-      ? `If demand tracks the forecast, offer ${usd(best.commit)}/mo for Months 7–12 in exchange for ${play.ask}. `
-        + `At the current overage rate, that saves the buyer ${usd(savings)} over those six months.`
-      : 'No lower commit in the modeled range reduces the bill for Months 7–12.';
+    const review = play === 'right-size'
+      ? `If demand tracks the forecast, offer ${usd(newCommit)}/mo for Months 7–12 in exchange for ${ask}. `
+        + `Unused balance from the first half carries over, so the buyer pays ${usd(buyerSavings)} less in Year 1, net of any overage.`
+      : 'No lower commit in the modeled range reduces the Year-1 bill.';
     return {
       title: 'Drive adoption before upselling',
       text: `Use spare capacity for onboarding and review demand after Month 6. ${review}`,
     };
   }
-  if (play.newCommit === null) {
-    const next = result.breachMonth === null
-      ? 'No overage is forecast. Review the commitment if demand changes.'
-      : play.newOverage < inputs.overage
-        ? `Offer to ${stepDown} in exchange for ${play.ask}.`
-        : 'Overage is already at the modeled floor.';
-    return {
-      title: 'Protect the commit',
-      text: `Keep the commit at ${usd(inputs.commit)}/mo within the modeled range. ${next}`,
-    };
-  }
 
-  const window = result.breachMonth < MONTHS
-    ? `from Month ${result.breachMonth} to Month ${MONTHS}`
-    : `in Month ${MONTHS}`;
+  let next = 'No overage is forecast. Review the commitment if demand changes.';
+  if (result.status.id === 'breach') {
+    next = newOverage < inputs.overage
+      ? `Offer to ${stepDown} in exchange for ${ask}.`
+      : 'Overage is already at the modeled floor.';
+  }
   return {
-    title: result.status.id === 'breach' ? 'Restructure ahead of the breach' : 'Pre-wire a commit step-up',
-    text: `Effective Month ${result.breachMonth}, raise the commit by ${usd(play.commitIncrease)} to ${usd(play.newCommit)}/mo `
-      + `and ${stepDown}, in exchange for ${play.ask}. The buyer pays ${usd(play.buyerSavings)} less ${window}; `
-      + `the seller adds ${usd(play.addedAcv)} of annualized commit.`,
+    title: 'Protect the commit',
+    text: `Keep the commit at ${usd(inputs.commit)}/mo within the modeled range. ${next}`,
   };
 }
 
@@ -429,7 +498,7 @@ function economicsBullet(inputs, result) {
     title: 'Unit economics for the CTO and CFO',
     text: `Routing ${inputs.routing}% of traffic to the fast tier with a ${inputs.caching}% cache hit rate cuts annual `
       + `inference from ${usd(result.naiveUsage)} to ${usd(result.usage)}, saving ${usd(result.savings)} `
-      + `(${pct(result.savingsPct)}). Without both, usage would run at ${pct(result.naiveUtilization)} of commit.`,
+      + `(${pct(result.savingsPct)}). Without both, usage would reach ${pct(result.naiveUtilization)} of the annual pool.`,
   };
 }
 
@@ -441,12 +510,12 @@ export function buildPlaybook(inputs, result) {
 /** One line per input group; shared by the printed sheet and the memo. */
 export function summarizeInputs(inputs) {
   return [
-    ['Commercial', `${count(inputs.seats)} seats at ${usd(inputs.seatPrice)}/mo, ${usd(inputs.commit)}/mo API commit, `
+    ['Commercial', `${count(inputs.seats)} seats at ${usd(inputs.seatPrice)}/mo, ${usd(inputs.commit)}/mo API commit (${usd(annualPool(inputs.commit))} annual pool), `
       + `${times(inputs.overage)} overage, ${inputs.term}-month term`],
     ['Workload', `${count(inputs.text)}M text tokens, ${count(inputs.audio)} audio minutes, `
       + `${count(inputs.video)} video hours per month`],
     ['Optimization', `${inputs.routing}% routed to fast tier, ${inputs.caching}% cache hit rate`],
-    ['Stress test', `${times(inputs.spike, 1)} usage from Month ${inputs.spikeMonth}, `
+    ['Stress test', `${times(inputs.spike, 1)} sustained traffic spike from Month ${inputs.spikeMonth}, `
       + `${inputs.units} business unit${inputs.units > 1 ? 's' : ''}`],
   ];
 }
@@ -466,7 +535,8 @@ export function buildMemo(scenarioName, inputs, result, url) {
     `- Committed ACV: ${usd(result.committedAcv)} (${inputs.term}-month TCV ${usd(result.committedTcv)})`,
     `- Projected total spend: ${usd(result.totalSpend)} (overage ${usd(result.overageSpend)}, expansion seats ${usd(result.expansionSeatSpend)})`,
     `- Routing + caching savings: ${usd(result.savings)} (${pct(result.savingsPct)} vs. frontier-only)`,
-    `- Commit utilization: ${pct(result.utilization)} (${result.status.label})`,
+    `- Commit utilization: ${bandPct(result.utilization)} (${result.status.label})`,
+    `- Commit exhaustion: ${result.exhaustionMonth ? `Month ${result.exhaustionMonth}` : 'none in Year 1'}`,
     '',
     'DEAL-DESK PLAYBOOK',
     ...buildPlaybook(inputs, result).map(({ title, text }, index) => `${index + 1}. ${title}. ${text}`),

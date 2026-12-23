@@ -89,7 +89,8 @@
           <div class="control">
             <label for="commit">API / multimodal commit</label>
             <output for="commit" data-output="commit"></output>
-            <input type="range" id="commit" data-field="commit">
+            <input type="range" id="commit" data-field="commit" aria-describedby="commit-hint">
+            <p class="hint" id="commit-hint">Drawn down as a <span class="num" data-text="annualCommit"></span> annual pool</p>
           </div>
           <div class="control">
             <label for="overage">Overage rate multiplier</label>
@@ -138,7 +139,7 @@
         <section aria-labelledby="stress-title">
           <h2 id="stress-title" class="section-label">Adoption &amp; expansion stress test</h2>
           <div class="control stress">
-            <label for="spike">Mid-contract usage spike</label>
+            <label for="spike">Sustained Traffic Spike</label>
             <output for="spike" data-output="spike"></output>
             <input type="range" id="spike" data-field="spike">
           </div>
@@ -146,7 +147,7 @@
             <label for="spikeMonth">Spike start</label>
             <output for="spikeMonth" data-output="spikeMonth"></output>
             <input type="range" id="spikeMonth" data-field="spikeMonth" aria-describedby="spike-hint">
-            <p class="hint" id="spike-hint">Held through Month 12, the conservative case</p>
+            <p class="hint" id="spike-hint">A step change, held through Month 12</p>
           </div>
           <fieldset class="pills" aria-describedby="units-hint">
             <legend>Multi-unit expansion</legend>
@@ -182,20 +183,21 @@
 
         <div class="kpis">
           <article class="card kpi">
-            <h2><i class="swatch commit" aria-hidden="true"></i>Committed annual ACV</h2>
+            <h2>Committed annual ACV</h2>
             <p class="value" data-text="committedAcv"></p>
-            <p data-text="committedAcvSplit"></p>
+            <p data-text="seatAcv"></p>
+            <p data-text="annualPool"></p>
             <p data-text="committedTcv"></p>
           </article>
           <article class="card kpi">
-            <h2><i class="swatch overage" aria-hidden="true"></i>Projected Year-1 spend</h2>
+            <h2>Projected Year-1 spend</h2>
             <p class="value" data-text="totalSpend"></p>
             <p data-text="totalSpendDelta"></p>
             <p data-text="overageSpend"></p>
             <p data-text="expansionSeatSpend"></p>
           </article>
           <article class="card kpi">
-            <h2><i class="swatch savings" aria-hidden="true"></i>Routing + caching savings</h2>
+            <h2>Routing + caching savings</h2>
             <p class="value" data-text="savings"></p>
             <p data-text="savingsPct"></p>
             <p data-text="savingsSplit"></p>
@@ -205,7 +207,12 @@
             <p class="value" data-text="utilization"></p>
             <p class="status" data-status aria-live="polite"></p>
             <div class="meter" data-meter aria-hidden="true"></div>
-            <p data-text="peak"></p>
+            <p data-text="usage"></p>
+          </article>
+          <article class="card kpi">
+            <h2>Commit exhaustion month</h2>
+            <p class="value" data-text="exhaustion"></p>
+            <p data-text="exhaustionNote"></p>
           </article>
         </div>
 
@@ -213,14 +220,14 @@
           <header>
             <div>
               <h2>12-month commit vs. projected consumption</h2>
-              <p>Monthly spend by component, before any restructure</p>
+              <p>API usage draws down one annual pool; overage starts when it runs out</p>
             </div>
             <span class="badge" data-breach-badge hidden></span>
           </header>
           <ul class="legend" aria-label="Chart legend">
             <li><i class="swatch seats"></i>Seats</li>
             <li><i class="swatch commit"></i>Committed API usage</li>
-            <li><i class="swatch unused"></i>Unused commit</li>
+            <li><i class="swatch unused"></i>Unused commit, expiring</li>
             <li><i class="swatch overage"></i>Overage</li>
             <li><i class="swatch line"></i>Committed run-rate <span class="num" data-text="committedRunRate"></span></li>
           </ul>
@@ -252,18 +259,19 @@
               <thead>
                 <tr>
                   <th scope="col">Month</th><th scope="col">Active seats</th><th scope="col">Seat spend</th>
-                  <th scope="col">API usage</th><th scope="col">Utilization</th><th scope="col">Overage</th>
-                  <th scope="col">Total spend</th>
+                  <th scope="col">API usage</th><th scope="col">Pool used</th><th scope="col">Pool left</th>
+                  <th scope="col">Overage</th><th scope="col">Total spend</th>
                 </tr>
               </thead>
               <tbody data-monthly></tbody>
             </table>
           </div>
+          <p class="hint">The Month 12 total includes any pool balance that expires unused.</p>
         </details>
 
         <details class="card screen-only">
           <summary>Rate card and assumptions</summary>
-          <p>These list prices are illustrative placeholders. Replace them with any vendor's published pricing; the scenario link carries your changes.</p>
+          <p>Defaults are illustrative list prices. Replace them with any vendor's published pricing; the scenario link carries your changes.</p>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Rate card">
             <table class="rates">
               <thead>
@@ -271,17 +279,17 @@
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">Text / reasoning, per 1M tokens (blended)</th>
+                  <th scope="row">Frontier Reasoning text, per 1M blended tokens</th>
                   <td><input type="number" inputmode="decimal" data-field="textFrontier" aria-label="Text frontier rate, dollars per 1M tokens"></td>
                   <td><input type="number" inputmode="decimal" data-field="textFast" aria-label="Text fast-tier rate, dollars per 1M tokens"></td>
                 </tr>
                 <tr>
-                  <th scope="row">Audio / realtime, per minute</th>
+                  <th scope="row">Realtime Voice audio, per minute</th>
                   <td><input type="number" inputmode="decimal" data-field="audioFrontier" aria-label="Audio frontier rate, dollars per minute"></td>
                   <td><input type="number" inputmode="decimal" data-field="audioFast" aria-label="Audio fast-tier rate, dollars per minute"></td>
                 </tr>
                 <tr>
-                  <th scope="row">Video / vision, per hour</th>
+                  <th scope="row">Multimodal Video, per hour</th>
                   <td><input type="number" inputmode="decimal" data-field="videoFrontier" aria-label="Video frontier rate, dollars per hour"></td>
                   <td><input type="number" inputmode="decimal" data-field="videoFast" aria-label="Video fast-tier rate, dollars per hour"></td>
                 </tr>
@@ -289,11 +297,13 @@
             </table>
           </div>
           <ul class="assumptions">
-            <li>The API commit is take-or-pay and trues up monthly, with no rollover.</li>
-            <li>Usage above the commit bills at the rate card times the overage multiplier.</li>
+            <li>The API commit is an annual drawdown pool: 12 times the monthly commit. Unused balance rolls from month to month and expires after Month 12.</li>
+            <li>Usage bills at the rate card times the overage multiplier only once the pool runs out.</li>
+            <li>Any overage shows as Breach / Restructure Risk. Without overage, under 75% utilization is Under-Utilized, 75–95% is Healthy, and above 95% is Expansion Ready.</li>
+            <li>The Sustained Traffic Spike is a step change, held from its start month through Month 12.</li>
             <li>A cache hit takes 75% off cacheable input: 60% of text, 25% of audio and 30% of video cost.</li>
-            <li>Expansion seats bill at the contracted seat price as they activate.</li>
-            <li>Utilization is Year-1 usage divided by the annualized commit.</li>
+            <li>Added business units phase in evenly over the year. Their seats bill at the contracted price as they activate.</li>
+            <li>A blended text rate covers input, output and reasoning tokens.</li>
           </ul>
         </details>
       </section>

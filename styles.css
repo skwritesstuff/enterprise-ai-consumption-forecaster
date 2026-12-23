@@ -177,6 +177,8 @@ h1 { font-size: clamp(1.375rem, 2.2vw, 1.75rem); font-weight: 700; line-height: 
   scrollbar-color: var(--border-strong) transparent;
 }
 .rail section + section { margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--border); }
+/* Keeps every control visible at 1440 × 900 without scrolling the rail. */
+@media (min-width: 62.01rem) { .rail input[type="range"] { height: 1.125rem; } }
 .rail h2.section-label { margin-bottom: 0.5rem; color: var(--ink); font-size: 0.875rem; }
 
 .control {
@@ -249,13 +251,13 @@ input[type="range"]::-moz-range-thumb {
 .tag { padding: 0.0625rem 0.5rem; color: var(--body); font-size: 0.75rem; border: 1px solid var(--border-strong); border-radius: 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
-.kpi { padding: 1rem; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-.kpi h2 { display: flex; align-items: center; gap: 0.5rem; color: var(--body); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+.kpi { padding: 0.875rem; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.kpi h2 { color: var(--body); font-size: 0.75rem; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
 .kpi .value {
   margin: 0.375rem 0 0.5rem;
   color: var(--ink);
-  font-size: 1.625rem;
+  font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -264,18 +266,19 @@ input[type="range"]::-moz-range-thumb {
 .status { font-weight: 600; }
 .status[data-status="under"] { color: var(--overage); }
 .status[data-status="healthy"] { color: #34d399; }
+.status[data-status="expansion"] { color: var(--commit); }
 .status[data-status="breach"] { color: var(--breach); }
 .status {
   width: fit-content;
   margin-left: -0.125rem;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.6875rem;
+  padding: 0.125rem 0.4375rem;
+  font-size: 0.65625rem;
   line-height: 1.4;
   border: 1px solid;
   border-radius: 1rem;
 }
 
-/* 0–200% scale; the notched band marks the healthy 85–115% range. */
+/* 0–150% scale; the notched band marks the healthy 75–95% range. */
 .meter { position: relative; height: 4px; margin: 0.625rem 0 0.375rem; background: var(--border-strong); border-radius: 2px; }
 .meter::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: currentColor; border-radius: 2px; }
 .meter::after {
@@ -289,6 +292,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .meter[data-meter="under"] { color: var(--overage); }
 .meter[data-meter="healthy"] { color: var(--savings); }
+.meter[data-meter="expansion"] { color: var(--commit); }
 .meter[data-meter="breach"] { color: var(--breach); }
 
 .chart-card > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; }
@@ -317,6 +321,7 @@ input[type="range"]::-moz-range-thumb {
 .swatch.line { width: 18px; height: 0; border-top: 2px dashed var(--ink); border-radius: 0; }
 
 .chart { position: relative; min-width: 0; }
+.print-chart { display: none; }
 .chart.forecast { height: 19rem; }
 .chart.inference { flex: 1; min-height: 9rem; max-height: 14rem; margin: 1rem 0 0.5rem; }
 
@@ -400,7 +405,10 @@ input[type="number"] {
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 
 @media (max-width: 80rem) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Three money cards, then the two risk cards at half width each. */
+  .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpi { grid-column: span 2; }
+  .kpi:nth-child(n + 4) { grid-column: span 3; }
   .split { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -433,6 +441,7 @@ input[type="number"] {
   body { padding: 0 1rem; }
   .site-header { flex-direction: column; align-items: flex-start; gap: 0.875rem; }
   .kpis { grid-template-columns: minmax(0, 1fr); }
+  .kpi, .kpi:nth-child(n + 4) { grid-column: auto; }
   .actions, .actions .button { width: 100%; }
   .chart.forecast { height: 17rem; }
   .pills span { padding: 0.625rem 0; }
@@ -489,10 +498,12 @@ input[type="number"] {
 
   .card { padding: 3mm; break-inside: avoid; }
   .card h2 { font-size: 9.5pt; }
-  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .kpi, .kpi h2 { font-size: 7pt; }
+  .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kpi, .kpi:nth-child(n + 4) { grid-column: auto; padding: 2mm; }
+  .kpi { font-size: 7pt; }
+  .kpi h2 { font-size: 6.5pt; }
   .kpi .value { margin: 1mm 0; font-size: 13pt; }
-  .status { padding: 0 1.5mm; font-size: 6pt; }
+  .status { padding: 0 1mm; font-size: 5.75pt; white-space: nowrap; }
   .status[data-status="healthy"] { color: var(--savings); }
   .badge { font-size: 7.5pt; }
   .chart-card header p, .legend, .hint { font-size: 7.5pt; }
@@ -500,6 +511,8 @@ input[type="number"] {
 
   .chart.forecast, .chart.inference { flex: none; height: auto; min-height: 0; margin: 1mm 0; }
   .chart canvas { width: 100% !important; height: auto !important; }
+  .chart.has-snapshot canvas { display: none !important; }
+  .print-chart { display: block; width: 100%; height: auto; }
 
   .split { grid-template-columns: 2fr 3fr; }
   .playbook ol { gap: 2mm; margin-top: 2mm; }

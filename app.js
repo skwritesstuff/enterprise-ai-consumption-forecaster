@@ -6,7 +6,7 @@
  * All text reaches the page through `textContent`; nothing is parsed as HTML.
  */
 import {
-  FIELDS, HEALTHY_BAND, PRESETS, buildMemo, buildPlaybook, buildQuery, count, forecast,
+  BANDS, FIELDS, MONTHS, PRESETS, bandPct, buildMemo, buildPlaybook, buildQuery, count, forecast,
   normalizeInputs, parseQuery, pct, presetInputs, summarizeInputs, times, usd,
 } from './model.js';
 
@@ -46,6 +46,7 @@ const scenarioUrl = () => new URL(scenarioQuery(), window.location.origin + wind
 
 function update(nextState) {
   state = nextState;
+  onAfterPrint(); // a snapshot of the previous scenario must never print
   result = forecast(state.inputs);
   render();
 }
@@ -119,7 +120,14 @@ function renderControls() {
 
 /* ── Dashboard ──────────────────────────────────────────────────────────── */
 
-const METER_MAX = 2; // the utilization meter runs from 0% to 200%
+const METER_MAX = 1.5; // the utilization meter runs from 0% to 150%
+
+/** "2 months before year-end", or what is left when the pool lasts. */
+function exhaustionNote() {
+  if (result.exhaustionMonth === null) return `${usd(result.unusedCommit)} left at Month ${MONTHS}`;
+  const early = MONTHS - result.exhaustionMonth;
+  return early === 0 ? 'In the final month' : `${early} month${early > 1 ? 's' : ''} before year-end`;
+}
 
 function renderKpis() {
   const { inputs } = state;
@@ -128,8 +136,10 @@ function renderKpis() {
     scenario: PRESETS[state.presetId].name,
     scenarioUrl: scenarioUrl(),
     committedAcv: usd(result.committedAcv),
-    committedAcvSplit: `${usd(seatAcv)} seats + ${usd(result.annualCommit)} API`,
-    committedTcv: `TCV ${usd(result.committedTcv)} over ${inputs.term} months`,
+    seatAcv: `${usd(seatAcv)} seats`,
+    annualCommit: usd(result.annualCommit),
+    annualPool: `${usd(result.annualCommit)} annual API pool`,
+    committedTcv: `${usd(result.committedTcv)} over ${inputs.term} mo`,
     committedRunRate: `${usd(result.committedRunRate)}/mo`,
     totalSpend: usd(result.totalSpend),
     overageSpend: `${usd(result.overageSpend)} overage`,
@@ -138,9 +148,11 @@ function renderKpis() {
     savings: usd(result.savings),
     savingsPct: `${pct(result.savingsPct)} below frontier-only`,
     savingsPctOnly: pct(result.savingsPct),
-    savingsSplit: `${usd(result.naiveUsage)} down to ${usd(result.usage)}`,
-    utilization: pct(result.utilization),
-    peak: `Peaks at ${pct(result.peak.utilization)} in Month ${result.peak.month}`,
+    savingsSplit: `${usd(result.naiveUsage)} to ${usd(result.usage)}`,
+    utilization: bandPct(result.utilization),
+    usage: `${usd(result.usage)} of API usage`,
+    exhaustion: result.exhaustionMonth === null ? 'None' : `Month ${result.exhaustionMonth}`,
+    exhaustionNote: exhaustionNote(),
   };
   for (const node of $$('[data-text]')) setText(node, text[node.dataset.text]);
   $('[data-customized]').hidden = !isCustomized();
@@ -153,12 +165,12 @@ function renderKpis() {
   meter.dataset.meter = result.status.id;
   const position = (ratio) => `${Math.min(ratio / METER_MAX, 1) * 100}%`;
   meter.style.setProperty('--fill', position(result.utilization));
-  meter.style.setProperty('--band-start', position(HEALTHY_BAND.min));
-  meter.style.setProperty('--band-end', position(HEALTHY_BAND.max));
+  meter.style.setProperty('--band-start', position(BANDS.healthy));
+  meter.style.setProperty('--band-end', position(BANDS.expansion));
 
   const badge = $('[data-breach-badge]');
-  badge.hidden = result.breachMonth === null;
-  if (!badge.hidden) setText(badge, `Commit breach · Month ${result.breachMonth}`);
+  badge.hidden = result.exhaustionMonth === null;
+  if (!badge.hidden) setText(badge, `Commit exhausted · Month ${result.exhaustionMonth}`);
 }
 
 function renderDetails() {
@@ -167,7 +179,7 @@ function renderDetails() {
 
   $('[data-monthly]').replaceChildren(...result.months.map((row) => el('tr', {},
     el('th', { scope: 'row' }, `M${row.month}`),
-    ...[count(row.activeSeats), usd(row.seatSpend), usd(row.usage), pct(row.utilization), usd(row.overage), usd(row.total)]
+    ...[count(row.activeSeats), usd(row.seatSpend), usd(row.usage), bandPct(row.poolUsed), usd(row.poolRemaining), usd(row.overage), usd(row.total)]
       .map((value) => el('td', {}, value)))));
 
   $('[data-print-inputs]').replaceChildren(...summarizeInputs(state.inputs).map(([label, value]) =>
@@ -230,7 +242,7 @@ const barLabelPlugin = {
 const STACK = [
   { key: 'seatSpend', label: 'Seats', color: 'seats' },
   { key: 'committedUsage', label: 'Committed API usage', color: 'commit' },
-  { key: 'unusedCommit', label: 'Unused commit', color: 'unused' },
+  { key: 'expiredCommit', label: 'Unused commit, expiring', color: 'unused' },
   { key: 'overage', label: 'Overage', color: 'overage' },
 ];
 
@@ -294,7 +306,8 @@ function createCharts() {
               return [
                 `Total: ${usd(row.total)}`,
                 `Committed run-rate: ${usd(result.committedRunRate)}`,
-                `API usage at rate card: ${usd(row.usage)} (${pct(row.utilization)} of commit)`,
+                `API usage at rate card: ${usd(row.usage)}`,
+                `Annual pool used to date: ${bandPct(row.poolUsed)} (${usd(row.poolRemaining)} left)`,
               ];
             },
           },
@@ -345,7 +358,7 @@ function renderCharts(mode) {
   y.grid.color = theme.grid;
   y.suggestedMax = result.committedRunRate * 1.05;
   forecastChart.canvas.setAttribute('aria-label',
-    `Stacked bars of monthly spend. Month 1 totals ${usd(result.months[0].total)}; Month 12 totals ${usd(result.peak.total)}. `
+    `Stacked bars of monthly spend. Month 1 totals ${usd(result.months[0].total)}; Month 12 totals ${usd(result.finalMonth.total)}. `
     + `Committed run-rate is ${usd(result.committedRunRate)} a month. Full figures are in the monthly detail table.`);
   forecastChart.update(mode);
 
@@ -402,19 +415,67 @@ async function copyWithToast(text, successMessage) {
 const ACTIONS = {
   'copy-summary': () => copyWithToast(buildMemo(scenarioName(), state.inputs, result, scenarioUrl()), 'Deal summary copied'),
   'copy-link': () => copyWithToast(scenarioUrl(), 'Scenario link copied'),
-  print: () => window.print(),
+  print: printSheet,
 };
 
-/** Canvases ignore print CSS, so repaint them at sheet size in the light theme. */
-function setPrintMode(printing) {
+/**
+ * Printing uses static images, because Safari and Firefox can print a live
+ * canvas blank or clipped. Each chart is repainted at sheet size in the light
+ * theme, captured as a PNG, then put straight back; print CSS shows the image
+ * in place of the canvas, so the screen never changes.
+ */
+const PRINT_SIZES = [[() => forecastChart, 700, 185], [() => inferenceChart, 340, 165]];
+
+function resizeCharts(printing) {
   theme = printing ? PRINT_THEME : SCREEN_THEME;
-  if (!forecastChart) return;
-  for (const [chart, width, height] of [[forecastChart, 700, 185], [inferenceChart, 340, 165]]) {
+  for (const [getChart, width, height] of PRINT_SIZES) {
+    const chart = getChart();
+    chart.stop(); // drop any running animation, so the next paint is final
     chart.options.devicePixelRatio = printing ? 3 : undefined;
     if (printing) chart.resize(width, height);
     else chart.resize();
   }
   renderCharts('none');
+}
+
+function removeSnapshots() {
+  for (const image of $$('.print-chart')) image.remove();
+  for (const holder of $$('.chart')) holder.classList.remove('has-snapshot');
+}
+
+function takeSnapshots() {
+  if (!forecastChart) return [];
+  removeSnapshots();
+  resizeCharts(true);
+  const images = PRINT_SIZES.map(([getChart]) => {
+    const chart = getChart();
+    const image = el('img', { className: 'print-chart' });
+    image.alt = chart.canvas.getAttribute('aria-label');
+    image.decoding = 'sync';
+    image.src = chart.toBase64Image();
+    chart.canvas.after(image);
+    chart.canvas.parentElement.classList.add('has-snapshot');
+    return image;
+  });
+  resizeCharts(false);
+  return images;
+}
+
+/** The button can wait for the images to decode; Ctrl/Cmd+P relies on `beforeprint`. */
+let snapshotsReady = false;
+async function printSheet() {
+  await Promise.allSettled(takeSnapshots().map((image) => image.decode()));
+  snapshotsReady = true;
+  window.print();
+}
+
+function onBeforePrint() {
+  if (!snapshotsReady) takeSnapshots();
+}
+
+function onAfterPrint() {
+  snapshotsReady = false;
+  removeSnapshots();
 }
 
 /* ── Boot ───────────────────────────────────────────────────────────────── */
@@ -431,6 +492,6 @@ for (const button of $$('[data-action]')) {
   button.addEventListener('click', ACTIONS[button.dataset.action]);
 }
 window.addEventListener('popstate', () => update(parseQuery(window.location.search)));
-window.addEventListener('beforeprint', () => setPrintMode(true));
-window.addEventListener('afterprint', () => setPrintMode(false));
+window.addEventListener('beforeprint', onBeforePrint);
+window.addEventListener('afterprint', onAfterPrint);
 document.fonts?.ready.then(() => renderCharts('none')); // canvas text needs the web fonts

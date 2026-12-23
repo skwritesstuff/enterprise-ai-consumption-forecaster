@@ -6,7 +6,7 @@ Hybrid seat + API/multimodal commit modeling, usage-spike stress testing, and mo
 
 ![Forecaster preview](assets/og-preview.png)
 
-Enterprise AI contracts combine predictable seats with unpredictable consumption. This tool shows when projected usage outgrows the commit, what the overage costs, and how to restructure the deal before that happens. It runs entirely in the browser: no backend, no login, no tracking.
+Enterprise AI contracts combine predictable seats with unpredictable consumption. This tool shows the month projected usage exhausts the annual commit, what the overage costs, and how to restructure the deal before that happens. It runs entirely in the browser: no backend, no login, no tracking.
 
 > Illustrative enterprise AI rate-card model — adjust inputs to any vendor's published pricing.
 
@@ -14,12 +14,12 @@ Enterprise AI contracts combine predictable seats with unpredictable consumption
 
 | Preset | Link | Opens on |
 | --- | --- | --- |
-| Streaming & Media Network (default) | [`?preset=streaming`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=streaming) | Commit breach in Month 4, 143% utilization |
-| Digital-Native Scale-Up | [`?preset=digital-native`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=digital-native) | Commit breach in Month 5, 116% utilization |
-| Live Venue & Broadcast Ops | [`?preset=broadcast-ops`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=broadcast-ops) | Healthy band, with a late seasonal overage |
-| Multi-Unit Enterprise Rollout | [`?preset=enterprise-rollout`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=enterprise-rollout) | Under-utilized at 78% |
+| Streaming & Media Network (default) | [`?preset=streaming`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=streaming) | Breach / Restructure Risk: pool exhausted in Month 10, 140% utilization |
+| Digital-Native Scale-Up | [`?preset=digital-native`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=digital-native) | Expansion Ready: 98% utilization, no overage |
+| Live Venue & Broadcast Ops | [`?preset=broadcast-ops`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=broadcast-ops) | Healthy: 86% utilization, no overage |
+| Multi-Unit Enterprise Rollout | [`?preset=enterprise-rollout`](https://skwritesstuff.github.io/enterprise-ai-consumption-forecaster/?preset=enterprise-rollout) | Under-Utilized: 70% utilization, with a right-sizing play |
 
-Every input syncs to the URL, so a customized deal is shareable: `?preset=streaming&seats=750&term=24`. Only values that differ from the preset are written. Query values are clamped to each field's range, and invalid ones fall back to the preset.
+Every input syncs to the URL, so a customized deal is shareable: `?preset=streaming&seats=750&term=24`. Only values that differ from the preset are written. Query values are clamped to each field's range (text volume tops out at 10,000M tokens a month), and invalid ones fall back to the preset.
 
 ## How the model works
 
@@ -32,38 +32,62 @@ blended   = (1 − routing) × frontier + routing × fast
 effective = blended × (1 − cache hit rate × cacheable share × 75% cache discount)
 ```
 
-**Monthly demand.** Month-1 usage grows with expansion and the spike:
+**Monthly demand.** Expansion phases in evenly over the year. The Sustained Traffic Spike is a step change, held from its start month through Month 12:
 
 ```
 adoption(m) = 1 + 0.35 × (business units − 1) × (m − 1) / 11
 usage(m)    = month-1 cost × adoption(m) × (m ≥ spike month ? spike : 1)
 ```
 
-**Monthly spend.**
+**Annual drawdown pool.** Usage draws down one 12-month pool. A month above the monthly commit is not overage while the pool has a balance:
 
 ```
-overage(m) = max(0, usage(m) − commit) × overage multiplier
-spend(m)   = active seats × seat price + commit + overage(m)
+pool         = monthly commit × 12
+drawdown(m)  = min(usage(m), pool left before month m)
+overage(m)   = (usage(m) − drawdown(m)) × overage multiplier
+expired(12)  = pool left after Month 12
+spend(m)     = active seats × seat price + drawdown(m) + overage(m) + expired(m)
 ```
 
-**Restructure play.** The playbook compares monthly API bills in $500 steps within the $5,000–$250,000 input range. For a step-up, it compares the current and higher commits from the first monthly breach through Month 12, with a 0.10x overage reduction subject to a 1.05x floor. For annual utilization below 85%, it compares the current and lower commits for Months 7–12 at the existing overage rate. It keeps the closest commitment on a tie. Savings cover only the indicated months at modeled usage and exclude any cost of extending the term or adding another unit.
+The **commit exhaustion month** is the first month in which cumulative usage exceeds the pool.
+
+**Status.** The worst case comes first, so a deal with overage never reads as healthy:
+
+| Status | Rule |
+| --- | --- |
+| Breach / Restructure Risk | The pool runs out in any month, whatever the utilization |
+| Under-Utilized | No overage, under 75% of the pool used |
+| Healthy | No overage, 75–95% used |
+| Expansion Ready | No overage, over 95% used |
+
+**Restructure play.** The playbook searches commits in $500 steps within the $5,000–$250,000 input range and picks the lowest buyer bill. Today's commit is always a candidate, so a recommendation never costs the buyer more.
+
+| Status | Recommendation | Savings measured over |
+| --- | --- | --- |
+| Breach / Restructure Risk | Enlarge this year's pool before it runs out, with overage reduced by 0.10x (floor 1.05x) | Year 1 |
+| Expansion Ready | Size the next commit to the Month 12 run-rate, with the same overage reduction | Year 2, if usage holds at the Month 12 level |
+| Under-Utilized | Lower the commit for Months 7–12 at the existing overage rate; first-half balance carries over | Year 1 |
+| Healthy | Hold the commit | None |
+
+Savings exclude any cost of extending the term or adding another unit.
 
 ### Assumptions
 
-- The API commit is take-or-pay and trues up monthly, with no rollover.
-- The spike is held from its start month through Month 12. This is deliberately conservative.
-- Utilization is Year-1 usage divided by the annualized commit: under 85% is under-utilized, 85–115% is healthy, and over 115% triggers a restructure.
+- The API commit is a take-or-pay annual pool. Unused balance rolls from month to month and expires after Month 12.
+- Expired balance is charged to Month 12, so monthly spend sums to the annual total.
+- Holding the spike through Month 12 is deliberately conservative.
+- Utilization is Year-1 usage at the rate card divided by the annual pool.
 - Savings are valued at the rate card, before any overage premium.
 
 ### Default rate card
 
 | Workload | Frontier | Fast tier | Cacheable share |
 | --- | --- | --- | --- |
-| Text / reasoning, per 1M tokens (blended) | $45.00 | $6.00 | 60% |
-| Audio / realtime, per minute | $0.10 | $0.03 | 25% |
-| Video / vision, per hour | $1.80 | $0.45 | 30% |
+| Frontier Reasoning text, per 1M blended tokens | $15.00 | $2.00 | 60% |
+| Realtime Voice audio, per minute | $0.09 | $0.03 | 25% |
+| Multimodal Video, per hour | $2.50 | $0.60 | 30% |
 
-These are placeholders calibrated to make the presets instructive. They are not any vendor's prices. Change them in the app under **Rate card and assumptions**, or in `DEFAULT_RATES`.
+These defaults were set in December 2026 and are illustrative. They are not any vendor's quoted prices. Preset commitments are sized for large enterprises, and preset token volumes are calibrated so each one opens on a different status. Change them in the app under **Rate card and assumptions**, or in `DEFAULT_RATES`.
 
 ## Code
 
@@ -75,7 +99,7 @@ These are placeholders calibrated to make the presets instructive. They are not 
 | `app.js` | State, URL sync, rendering, Chart.js, clipboard and print |
 | `tests/model.test.js` | Unit tests for the model, using Node's built-in runner |
 
-There is no build step and nothing to install. Chart.js is pinned and loaded from a CDN with an integrity hash; if it is blocked, every figure still renders. Text is written with `textContent` only, and a Content Security Policy limits scripts to this site and that Chart.js build.
+There is no build step and nothing to install. For printing, each chart is swapped for a static PNG, because Safari and Firefox can print a live canvas blank or clipped. Chart.js is pinned and loaded from a CDN with an integrity hash; if it is blocked, every figure still renders. Text is written with `textContent` only, and a Content Security Policy limits scripts to this site and that Chart.js build.
 
 ```sh
 npm start      # serve at http://localhost:8000 (ES modules need HTTP, not file://)
