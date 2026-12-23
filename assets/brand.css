@@ -5,7 +5,8 @@
 :root{
   --sk-canvas:#142B26; --sk-card:#1A3530; --sk-raised:#1F4139; --sk-line:#2C5048; --sk-line-strong:#3F6B61;
   --sk-ink:#F6F4EE; --sk-body:#C3D9D1; --sk-muted:#A9BCB4; --sk-mint:#82D2C4; --sk-teal:#176B61;
-  --sk-data-1:#82D2C4; --sk-data-2:#E8B45A; --sk-data-positive:#B4D88B; --sk-data-alert:#F2917F; --sk-data-neutral:#7C958C;
+  --sk-lilac:#BBA6F5; --sk-lilac-deep:#5B4A9E; --sk-lilac-wash:rgb(187 166 245 / .12); /* third accent */
+  --sk-data-1:#82D2C4; --sk-data-2:#E8B45A; --sk-data-3:#A995EA; --sk-data-positive:#B4D88B; --sk-data-alert:#F2917F; --sk-data-neutral:#7C958C;
   --sk-display:"Poppins","IBM Plex Sans",sans-serif; --sk-text:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --sk-label:"Epilogue","IBM Plex Sans",sans-serif;
   --sans:var(--sk-text); --mono:var(--sk-text);
 }
@@ -15,3 +16,7 @@ h2{letter-spacing:-.02em!important} h3{letter-spacing:-.005em!important}
 button,.button,nav,[class*="kicker"],[class*="eyebrow"],.uppercase,.ai-toolkit-phase,.ai-toolkit-tab small{font-family:var(--sk-label)!important}
 /* Figures: IBM Plex Sans with equal-width digits replaces a separate monospace font */
 code,output,.font-mono,.num,.value,[class*="mono"],[class*="metric-value"]{font-family:var(--sk-text)!important;font-variant-numeric:tabular-nums}
+/* Signature stripe: the three accents, in order of use */
+body::before{content:"";position:fixed;inset:0 0 auto;z-index:50;height:4px;pointer-events:none;background:linear-gradient(90deg,var(--sk-mint) 0 50%,var(--sk-lilac) 50% 80%,var(--sk-data-2) 80%)}
+::selection{background:rgb(187 166 245 / .35)}
+@media print{body::before{display:none}}

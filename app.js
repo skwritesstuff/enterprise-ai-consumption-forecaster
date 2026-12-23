@@ -190,12 +190,12 @@ function renderDetails() {
 
 const SCREEN_THEME = {
   surface: '#1A3530', ink: '#F6F4EE', muted: '#A9BCB4', grid: '#2C5048',
-  seats: '#7C958C', commit: '#82D2C4', unused: 'rgba(130, 210, 196, 0.18)', overage: '#E8B45A',
+  seats: '#A995EA', commit: '#82D2C4', unused: 'rgba(130, 210, 196, 0.18)', overage: '#E8B45A',
   naive: '#7C958C', savings: '#B4D88B',
 };
 const PRINT_THEME = {
   surface: '#FFFFFF', ink: '#222823', muted: '#565F59', grid: '#D9DED4',
-  seats: '#859C90', commit: '#176B61', unused: 'rgba(23, 107, 97, 0.16)', overage: '#B4690E',
+  seats: '#8F7BDB', commit: '#176B61', unused: 'rgba(23, 107, 97, 0.16)', overage: '#B4690E',
   naive: '#859C90', savings: '#4F7F2E',
 };
 const MONO = '"IBM Plex Sans", system-ui, sans-serif';

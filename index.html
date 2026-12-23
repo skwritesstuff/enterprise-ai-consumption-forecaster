@@ -77,12 +77,12 @@
       <form class="rail card screen-only" id="controls" aria-label="Deal inputs">
         <section aria-labelledby="commercial-title">
           <h2 id="commercial-title" class="section-label">Commercial structure</h2>
-          <div class="control">
+          <div class="control seats">
             <label for="seats">Enterprise seats</label>
             <output for="seats" data-output="seats"></output>
             <input type="range" id="seats" data-field="seats">
           </div>
-          <div class="control">
+          <div class="control seats">
             <label for="seatPrice">Seat price</label>
             <output for="seatPrice" data-output="seatPrice"></output>
             <input type="range" id="seatPrice" data-field="seatPrice">
@@ -150,7 +150,7 @@
             <input type="range" id="spikeMonth" data-field="spikeMonth" aria-describedby="spike-hint">
             <p class="hint" id="spike-hint">A step change, held through Month 12</p>
           </div>
-          <fieldset class="pills" aria-describedby="units-hint">
+          <fieldset class="pills seats" aria-describedby="units-hint">
             <legend>Multi-unit expansion</legend>
             <label><input type="radio" name="units" value="1" data-field="units"><span>1 BU</span></label>
             <label><input type="radio" name="units" value="2" data-field="units"><span>2 BUs</span></label>
